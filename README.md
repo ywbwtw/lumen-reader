@@ -6,6 +6,19 @@
 
 ---
 
+## 预览
+
+<p align="center">
+  <img src="preview/sidepanel.png" width="310" alt="侧边栏主界面">
+  <img src="preview/settings.png" width="310" alt="设置面板">
+</p>
+
+<p align="center">
+  <img src="preview/highlight.png" width="640" alt="句级高亮与悬浮按钮">
+</p>
+
+---
+
 ## 一、需求对照
 
 | # | 你的要求 | 实现情况 |
