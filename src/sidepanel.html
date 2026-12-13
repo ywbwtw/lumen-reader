@@ -140,6 +140,17 @@
       </div>
 
       <div class="group">
+        <div class="gtitle">站点范围</div>
+        <div class="seg wide" id="siteModeSeg">
+          <button data-m="all" class="on">所有网站</button>
+          <button data-m="whitelist">仅白名单</button>
+        </div>
+        <textarea id="whitelist" rows="3" spellcheck="false" placeholder="example.com&#10;www.ncode.net"></textarea>
+        <button id="btnAddHost" class="btn ghost">把当前域名加入白名单</button>
+        <p class="hint" id="siteHint">每行一个域名，子域名自动包含（填 example.com 也匹配 www.example.com）。</p>
+      </div>
+
+      <div class="group">
         <div class="gtitle">阅读偏好</div>
         <label class="switch"><input id="optHighlight" type="checkbox"><span></span>朗读时高亮当前段落并自动滚动</label>
         <label class="switch"><input id="optFavFirst" type="checkbox"><span></span>收藏音色置顶</label>

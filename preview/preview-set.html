@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Reader</title>
+<link rel="stylesheet" href="../src/sidepanel.css">
+<style>html{height:100%}body{height:100%;overflow:hidden;width:360px;margin:0 auto;box-shadow:0 0 0 1px #ddd}</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 28 28" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4b73ff"/>
+            <stop offset="100%" stop-color="#8b5cf6"/>
+          </linearGradient>
+        </defs>
+        <rect width="28" height="28" rx="8" fill="url(#lg)"/>
+        <path d="M8.6 11.6v4.8M14 7.4v13.2M19.4 10.4v7.2"
+              stroke="#fff" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+      </svg>
+      <span>Lumen Reader</span>
+    </div>
+    <button id="btnSettings" class="icon" title="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/>
+        <circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>
+      </svg>
+    </button>
+  </header>
+
+  <main>
+
+    <section class="card now">
+      <div class="pageinfo">
+        <div id="pageTitle" class="ptitle">正在读取页面…</div>
+        <div id="pageSub" class="psub">—</div>
+      </div>
+
+      <div class="controls">
+        <button id="btnPrev" class="rbtn" title="上一段">
+          <svg viewBox="0 0 24 24"><path d="M7 6h2v12H7zM18 6v12l-9-6z"/></svg>
+        </button>
+        <button id="btnPlay" class="rbtn main" title="播放 / 暂停（Alt+P）">
+          <svg id="icoPlay" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19.2 12z"/></svg>
+          <svg id="icoPause" viewBox="0 0 24 24" class="hidden"><rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/></svg>
+        </button>
+        <button id="btnNext" class="rbtn" title="下一段">
+          <svg viewBox="0 0 24 24"><path d="M15 6h2v12h-2zM6 6l9 6-9 6z"/></svg>
+        </button>
+      </div>
+
+      <div class="progress"><div id="bar" class="bar"></div></div>
+      <div class="prow">
+        <span id="progText">0 / 0</span>
+        <span id="eta" class="muted">—</span>
+      </div>
+
+      <div id="alert" class="alert hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="srow">
+        <span class="label">语速</span>
+        <input id="rate" type="range" min="0.5" max="2" step="0.05" value="1">
+        <span id="rateVal" class="val">1.00×</span>
+      </div>
+      <div class="srow">
+        <span class="label">音调</span>
+        <input id="pitch" type="range" min="-50" max="50" step="5" value="0">
+        <span id="pitchVal" class="val">0%</span>
+      </div>
+      <div class="srow">
+        <span class="label">风格</span>
+        <select id="style"></select>
+        <span id="styleNote" class="val"></span>
+      </div>
+    </section>
+
+    <section class="card voices">
+      <div class="filters">
+        <select id="locale"></select>
+        <div class="seg" id="genderSeg">
+          <button data-g="all" class="on">全部</button>
+          <button data-g="Female">女</button>
+          <button data-g="Male">男</button>
+        </div>
+      </div>
+      <input id="search" class="search" type="search" placeholder="搜索音色名称或语言…">
+
+      <div class="vhead">
+        <span>音色 <em id="vcount"></em></span>
+        <button id="favOnly" class="chip">★ 只看收藏</button>
+      </div>
+
+      <div id="list" class="vlist"></div>
+    </section>
+
+  </main>
+
+  <div id="mask" class="mask"></div>
+
+  <aside id="sheet" class="sheet">
+    <div class="sheetHd">
+      <strong>设置</strong>
+      <button id="btnClose" class="icon" title="关闭">✕</button>
+    </div>
+
+    <div class="sheetBody">
+
+      <div class="group">
+        <div class="gtitle">语音引擎</div>
+        <div class="engine" id="engineSeg">
+          <button data-e="edge">
+            <b>Edge 在线</b>
+            <small>免 Key，直接可用</small>
+          </button>
+          <button data-e="azure">
+            <b>Azure</b>
+            <small>自有密钥，全功能</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="group" id="azureBox">
+        <div class="gtitle">Azure 语音服务</div>
+        <label class="field">
+          <span>订阅密钥（Key 1）</span>
+          <input id="azureKey" type="password" placeholder="粘贴 Azure Speech 的 Key 1" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>区域代码</span>
+          <input id="azureRegion" placeholder="eastasia" autocomplete="off" spellcheck="false">
+        </label>
+        <button id="btnVerify" class="btn">验证并加载音色</button>
+        <p class="hint" id="azureHint">Azure 门户 → 语音服务 → 密钥和终结点。免费层 F0 每月 50 万字符。</p>
+      </div>
+
+      <div class="group">
+        <div class="gtitle">站点范围</div>
+        <div class="seg wide" id="siteModeSeg">
+          <button data-m="all" class="on">所有网站</button>
+          <button data-m="whitelist">仅白名单</button>
+        </div>
+        <textarea id="whitelist" rows="3" spellcheck="false" placeholder="example.com&#10;www.ncode.net"></textarea>
+        <button id="btnAddHost" class="btn ghost">把当前域名加入白名单</button>
+        <p class="hint" id="siteHint">每行一个域名，子域名自动包含（填 example.com 也匹配 www.example.com）。</p>
+      </div>
+
+      <div class="group">
+        <div class="gtitle">阅读偏好</div>
+        <label class="switch"><input id="optHighlight" type="checkbox"><span></span>朗读时高亮当前段落并自动滚动</label>
+        <label class="switch"><input id="optFavFirst" type="checkbox"><span></span>收藏音色置顶</label>
+        <label class="switch"><input id="optForceFull" type="checkbox"><span></span>忽略正文识别，直接朗读整页</label>
+        <label class="switch"><input id="optFloat" type="checkbox"><span></span>在网页右下角显示播放/暂停悬浮按钮</label>
+      </div>
+
+      <div class="group">
+        <div class="gtitle">操作</div>
+        <button id="btnReextract" class="btn ghost">重新提取当前页面</button>
+        <button id="btnReadSel" class="btn ghost">朗读选中文字（Alt+O）</button>
+        <button id="btnSelfTest" class="btn ghost">音频引擎自检</button>
+        <p class="hint" id="engineHint">自检会用当前音色合成一句「引擎自检」，不播放，只确认引擎和密钥是否可用。</p>
+      </div>
+
+      <p class="footnote">
+        默认语言与性别就是列表上方的两个筛选器，选择后会自动记住。<br>
+        快捷键：Alt+P 播放/暂停 · Alt+O 朗读选中 · 所有设置只保存在本地。
+      </p>
+
+    </div>
+  </aside>
+
+</div>
+<script src="../src/gec.js"></script>
+
+<script>
+  const VOICES = [
+    ['zh-CN-XiaoxiaoNeural','Female'],['zh-CN-YunxiNeural','Male'],['zh-CN-YunyangNeural','Male'],
+    ['zh-CN-XiaoyiNeural','Female'],['zh-CN-YunjianNeural','Male'],['zh-CN-XiaochenNeural','Female'],
+    ['zh-CN-YunxiaNeural','Male'],['zh-CN-XiaohanNeural','Female'],['zh-CN-YunfengNeural','Male'],
+    ['zh-CN-XiaomengNeural','Female'],['zh-CN-YunzeNeural','Male'],['zh-CN-XiaoxuanNeural','Female'],
+    ['zh-CN-XiaoruiNeural','Female'],['zh-CN-YunyeNeural','Male'],['zh-CN-XiaomoNeural','Female'],
+    ['zh-TW-HsiaoChenNeural','Female'],['zh-HK-HiuGaaiNeural','Female'],['en-US-JennyNeural','Female'],
+    ['en-US-GuyNeural','Male'],['ja-JP-NanamiNeural','Female']
+  ].map((p) => ({ ShortName: p[0], Locale: p[0].split('-').slice(0,2).join('-'), Gender: p[1], VoiceTag: { ContentCategories: ['News'] } }));
+
+  const state = {
+    title: '夜的命名术 · 第三章 雨夜来客',
+    url: 'https://example.com/book/3',
+    total: 48, chars: 12480, index: 12,
+    playing: true, paused: false, mode: 'container', error: '', done: false,
+    settings: {
+      engine: 'edge', azureKey: '', azureRegion: '',
+      voice: { edge: 'zh-CN-XiaoxiaoNeural', azure: '' },
+      rate: 1.15, pitch: 0, style: '', locale: 'zh-CN', gender: 'all',
+      favorites: { edge: ['zh-CN-XiaoxiaoNeural', 'zh-CN-YunxiNeural'], azure: [] },
+      highlight: true, favFirst: true, forceFull: false
+    }
+  };
+
+  const api = {
+    runtime: {
+      sendMessage: async (msg) => {
+        if (msg && msg.type === 'SET_SETTINGS') {
+          const p = msg.patch || {};
+          for (const k of Object.keys(p)) {
+            if (k === 'voice' || k === 'favorites') Object.assign(state.settings[k], p[k]);
+            else state.settings[k] = p[k];
+          }
+        }
+        return { ok: true, state: JSON.parse(JSON.stringify(state)) };
+      },
+      onMessage: { addListener: () => {} }
+    },
+    storage: { local: { get: async () => ({}), set: async () => {}, remove: async () => {} } }
+  };
+
+  try { Object.defineProperty(window, 'chrome', { value: api, configurable: true, writable: true }); }
+  catch (e) { try { Object.assign(window.chrome, api); } catch (e2) {} }
+
+  const realFetch = window.fetch;
+  window.fetch = async (url, opts) => {
+    if (String(url).indexOf('voices/list') !== -1) {
+      return { ok: true, status: 200, json: async () => VOICES };
+    }
+    return realFetch(url, opts);
+  };
+</script>
+<script src="../src/sidepanel.js"></script>
+<script>setTimeout(()=>{const b=document.querySelector("#btnSettings"); if(b) b.click(); const w=document.querySelector("#whitelist"); if(w) w.value="novel.example.com\nncode.net";}, 900);</script>
+</body>
+</html>

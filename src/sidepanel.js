@@ -212,6 +212,11 @@ function apply(state) {
   $('#optFavFirst').checked = !!S.favFirst;
   $('#optForceFull').checked = !!S.forceFull;
   $('#optFloat').checked = S.showFloat !== false;
+  $('#siteModeSeg').querySelectorAll('button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.m === (S.siteMode || 'all'));
+  });
+  const wl = $('#whitelist');
+  if (document.activeElement !== wl) wl.value = (S.whitelist || []).join('\n');
   $('#azureKey').value = S.azureKey || '';
   $('#azureRegion').value = S.azureRegion || '';
   document.querySelectorAll('#engineSeg button').forEach((b) => {
@@ -404,6 +409,42 @@ function updatePreviewUI() {
   document.querySelectorAll('#list .playv').forEach((el) => {
     el.classList.toggle('on', el.dataset.preview === previewingVoice);
   });
+}
+
+function parseWhitelist(text) {
+  return [...new Set(
+    String(text || '')
+      .split(/[\n,，;；\s]+/)
+      .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''))
+      .filter(Boolean)
+  )];
+}
+
+async function currentHost() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) return '';
+    if (!/^https?:/i.test(tab.url)) return '';
+    return new URL(tab.url).hostname.toLowerCase();
+  } catch (e) {
+    return '';
+  }
+}
+
+function renderSiteMode() {
+  if (!S) return;
+  $('#siteModeSeg').querySelectorAll('button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.m === (S.siteMode || 'all'));
+  });
+  const wl = $('#whitelist');
+  if (document.activeElement !== wl) wl.value = (S.whitelist || []).join('\n');
+}
+
+function setSiteHint(text, cls) {
+  const el = $('#siteHint');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'hint' + (cls ? ' ' + cls : '');
 }
 
 function setHint(text, cls) {
@@ -599,6 +640,31 @@ function bind() {
     await prepare();
   });
   $('#optFloat').addEventListener('change', (e) => save({ showFloat: e.target.checked }));
+
+  $('#siteModeSeg').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.m === S.siteMode) return;
+    await save({ siteMode: b.dataset.m });
+    renderSiteMode();
+  });
+
+  $('#whitelist').addEventListener('change', (e) => {
+    save({ whitelist: parseWhitelist(e.target.value) });
+  });
+
+  $('#btnAddHost').addEventListener('click', async () => {
+    const host = await currentHost();
+    if (!host) {
+      setSiteHint('当前页面不是普通网页，无法加入白名单', 'err');
+      return;
+    }
+    const list = new Set(parseWhitelist($('#whitelist').value));
+    list.add(host);
+    $('#whitelist').value = [...list].join('\n');
+    await save({ whitelist: [...list] });
+    setSiteHint('已加入：' + host, 'ok');
+    if ((S.siteMode || 'all') === 'whitelist') await prepare();
+  });
 
   $('#btnReextract').addEventListener('click', async () => {
     closeSheet();

@@ -19,6 +19,8 @@ const DEFAULT_SETTINGS = {
   favFirst: true,
   forceFull: false,
   showFloat: true,
+  siteMode: 'all',          // 'all' | 'whitelist'
+  whitelist: [],            // 白名单域名（含子域）
   setupDone: false
 };
 
@@ -123,6 +125,26 @@ function mergeSettings(patch) {
   return out;
 }
 
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch (e) {
+    return '';
+  }
+}
+
+function hostAllowed(url) {
+  if (!url) return false;
+  if (settings.siteMode !== 'whitelist') return true;
+  const host = hostOf(url);
+  if (!host) return false;
+  return (settings.whitelist || []).some((d) => {
+    const dom = String(d || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!dom) return false;
+    return host === dom || host.endsWith('.' + dom);
+  });
+}
+
 let settingsLoaded = false;
 
 async function loadSettings() {
@@ -157,14 +179,39 @@ function snapshot() {
   };
 }
 
-function pushPlayer() {
-  if (!state.tabId) return;
-  chrome.tabs.sendMessage(state.tabId, {
+function playerPayload(tabUrl) {
+  const allowed = hostAllowed(tabUrl);
+  return {
     target: 'content',
     type: 'PLAYER',
     playing: !!(state.playing && !state.paused),
-    showFloat: !!settings.showFloat
-  }).catch(() => {});
+    showFloat: !!settings.showFloat && allowed,
+    allowed
+  };
+}
+
+async function pushPlayerTo(tabId) {
+  if (!tabId) return;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    chrome.tabs.sendMessage(tabId, playerPayload(tab && tab.url)).catch(() => {});
+  } catch (e) { /* tab 已关闭 */ }
+}
+
+function pushPlayer() {
+  if (!state.tabId) return;
+  pushPlayerTo(state.tabId);
+}
+
+// 设置变化（悬浮开关、白名单、站点模式）时广播到所有标签页
+async function pushPlayerToAll() {
+  try {
+    const tabs = await chrome.tabs.query({});
+    for (const t of tabs) {
+      if (!t || !t.id) continue;
+      chrome.tabs.sendMessage(t.id, playerPayload(t.url)).catch(() => {});
+    }
+  } catch (e) { /* ignore */ }
 }
 
 function broadcast() {
@@ -280,6 +327,9 @@ async function extractFromActiveTab() {
   if (/^(chrome|edge|about|devtools|chrome-extension|view-source):/.test(url)) {
     throw new Error('浏览器内置页面无法读取，请在普通网页中使用');
   }
+  if (!hostAllowed(url)) {
+    throw new Error('当前域名不在白名单内：' + hostOf(url) + '。可到设置 → 站点范围里添加。');
+  }
 
   let res = null;
   const force = settings.forceFull ? 'full' : '';
@@ -351,6 +401,10 @@ async function cmdPrepare() {
   state.error = '';
   broadcast();
   try {
+    if (state.playing || state.paused) {
+      // 换页面后重新提取，必须先把旧的朗读停掉，否则“播放”会继续放上一个页面的内容
+      await cmdStop();
+    }
     await extractFromActiveTab();
   } catch (e) {
     queue = [];
@@ -435,6 +489,12 @@ async function cmdPause() {
 }
 
 async function cmdResume() {
+  // 已经切到别的页面时，继续播旧页面的音频没有意义，改为播当前页
+  const tab = await getActiveTab();
+  const samePage = tab && (!state.tabId ||
+    (tab.id === state.tabId && (!state.url || tab.url === state.url)));
+  if (!samePage) return cmdPlay(0);
+
   const r = await toOffscreen({ type: 'RESUME' });
   if (r && r.resumed === false) {
     // 引擎侧已经丢了音频（暂停太久文档被回收），从当前段重新起播
@@ -484,28 +544,28 @@ try { chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(
     case 'CONTENT_READY': {
       const tabId = sender && sender.tab ? sender.tab.id : null;
 
-      // 内容脚本在所有标签页都注入，只有“正在朗读的那一页”重新加载才需要重置，
-      // 否则你在别的标签页按 F5 会把正在播的内容清掉
+      // 内容脚本在所有标签页都注入，只有“正在朗读的那一页”重新加载才需要重置
       if (!state.tabId) return { ok: true };
       if (tabId != null && tabId !== state.tabId) return { ok: true, ignored: true };
 
-      const changed = !!(msg.url && state.url && msg.url !== state.url);
-      if (changed || !queue.length) {
-        persistFrozen = true;
-        try {
-          if (state.playing) await cmdStop();
-          queue = [];
-          state.total = 0;
-          state.chars = 0;
-          state.index = 0;
-          state.title = '';
-          state.done = false;
-          state.mode = '';
-          broadcast();
-        } finally {
-          persistFrozen = false;
-        }
+      // 同一标签页重新加载（F5 / 站内跳转）：页面 DOM 已换，一律从头开始
+      persistFrozen = true;
+      try {
+        if (state.playing || state.paused) await cmdStop();
+        queue = [];
+        state.total = 0;
+        state.chars = 0;
+        state.index = 0;
+        state.title = '';
+        state.done = false;
+        state.mode = '';
+        state.playing = false;
+        state.paused = false;
+        broadcast();
+      } finally {
+        persistFrozen = false;
       }
+      try { await chrome.storage.session.remove(SESSION_KEY); } catch (e) { /* ignore */ }
       return { ok: true };
     }
 
@@ -522,12 +582,16 @@ try { chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(
       }
     }
 
-    case 'GET_PLAYER':
+    case 'GET_PLAYER': {
+      const tabUrl = sender && sender.tab ? sender.tab.url : '';
+      const allowed = hostAllowed(tabUrl);
       return {
         ok: true,
         playing: !!(state.playing && !state.paused),
-        showFloat: !!settings.showFloat
+        showFloat: !!settings.showFloat && allowed,
+        allowed
       };
+    }
 
     case 'PREPARE':
       return await cmdPrepare();
@@ -558,8 +622,11 @@ try { chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(
 
     case 'SET_SETTINGS': {
       const before = JSON.stringify({ v: settings.voice, e: settings.engine, r: settings.rate, p: settings.pitch, s: settings.style });
+      const beforeUi = JSON.stringify({ f: settings.showFloat, m: settings.siteMode, w: settings.whitelist });
       settings = mergeSettings(msg.patch || {});
       await saveSettings();
+      const afterUi = JSON.stringify({ f: settings.showFloat, m: settings.siteMode, w: settings.whitelist });
+      if (beforeUi !== afterUi) pushPlayerToAll();
       const after = JSON.stringify({ v: settings.voice, e: settings.engine, r: settings.rate, p: settings.pitch, s: settings.style });
       if (before !== after && state.playing) {
         try {
