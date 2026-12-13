@@ -297,15 +297,16 @@ async function toOffscreen(msg) {
 
 function armPlayGuard() {
   clearTimeout(playGuardTimer);
-  segStarted = false;
-  playGuardTimer = setTimeout(() => {
-    if (state.playing && !segStarted) {
-      state.playing = false;
-      state.paused = false;
-      state.error = '音频引擎没有响应：后台引擎可能未就绪或被回收。可在设置里点「音频引擎自检」查看具体原因。';
-      broadcast();
-    }
-  }, 4200);
+  playGuardTimer = setTimeout(async () => {
+    if (!state.playing || segStarted) return;
+    // 触发前先问一次引擎：它其实在播的话，说明只是消息没到，不能把界面判成“已停止”
+    const st = await toOffscreen({ type: 'STATUS' }).catch(() => null);
+    if (st && st.ok && (st.hasAudio || st.playing)) return;
+    state.playing = false;
+    state.paused = false;
+    state.error = '音频引擎没有响应：后台引擎可能未就绪或被回收。可在设置里点「音频引擎自检」查看具体原因。';
+    broadcast();
+  }, 6000);
 }
 
 function clearPlayGuard() {
@@ -452,13 +453,7 @@ async function cmdPlay(fromIndex) {
     const params = buildParams();
     start = Math.min(Math.max(0, start), Math.max(0, queue.length - 1));
 
-    await toOffscreen({
-      type: 'PLAY',
-      segments: queue.map(b => b.text),
-      startIndex: start,
-      params
-    });
-
+    segStarted = false;
     state.playing = true;
     state.paused = false;
     state.index = start;
@@ -466,6 +461,14 @@ async function cmdPlay(fromIndex) {
     state.error = '';
     armPlayGuard();
     broadcast();
+
+    await toOffscreen({
+      type: 'PLAY',
+      segments: queue.map(b => b.text),
+      startIndex: start,
+      params
+    });
+
     return { ok: true, state: snapshot() };
   } catch (e) {
     state.playing = false;
@@ -712,12 +715,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.target === 'bg-event') {
     // 来自 offscreen 的播放事件
     if (msg.type === 'HEARTBEAT') {
-      // 仅用于阻止 Service Worker 被回收，不做任何广播
+      // 顺带用引擎真实状态对账，避免界面和声音不一致
+      const enginePlaying = !!msg.hasAudio && !msg.paused;
+      if (enginePlaying && !state.playing) {
+        state.playing = true;
+        state.paused = false;
+        if (state.error) state.error = '';
+        broadcast();
+      } else if (enginePlaying && state.paused) {
+        state.paused = false;
+        broadcast();
+      }
       return;
     }
     if (msg.type === 'SEGMENT_START') {
       segStarted = true;
       clearPlayGuard();
+      if (state.error) state.error = '';
       state.index = msg.index;
       state.playing = true;
       state.paused = false;
@@ -738,9 +752,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     } else if (msg.type === 'PREVIEW_END') {
       chrome.runtime.sendMessage({ target: 'ui', type: 'PREVIEW_END', voice: msg.voice }).catch(() => {});
     } else if (msg.type === 'ERROR') {
-      state.playing = false;
-      state.paused = false;
       state.error = msg.message || '播放出错';
+      if (!msg.stillPlaying) {
+        state.playing = false;
+        state.paused = false;
+      }
       broadcast();
     }
   }

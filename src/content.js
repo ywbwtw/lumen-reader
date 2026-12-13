@@ -386,49 +386,73 @@
     sr.innerHTML = [
       '<style>',
       ':host{all:initial}',
+      '.bar{display:flex;align-items:center;gap:8px;font-family:system-ui,sans-serif;touch-action:none;user-select:none}',
       '.btn{width:52px;height:52px;border-radius:50%;border:none;cursor:pointer;',
       'background:linear-gradient(140deg,#4b76ff,#8f5cf6);color:#fff;display:grid;place-items:center;',
-      'box-shadow:0 8px 22px rgba(58,90,220,.35);transition:transform .15s,box-shadow .15s;',
-      'font-family:system-ui,sans-serif;padding:0}',
+      'box-shadow:0 8px 22px rgba(58,90,220,.35);transition:transform .15s,box-shadow .15s;padding:0}',
       '.btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(58,90,220,.45)}',
       '.btn:active{transform:scale(.94)}',
-      'svg{width:22px;height:22px;fill:#fff;display:block}',
+      '.mini{width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;',
+      'background:rgba(255,255,255,.94);color:#4b76ff;display:grid;place-items:center;',
+      'box-shadow:0 4px 14px rgba(16,24,40,.18);transition:transform .15s,background .15s;padding:0}',
+      '.mini:hover{transform:translateY(-1px);background:#fff}',
+      '.mini:active{transform:scale(.92)}',
+      '.mini.spin svg{animation:lumenSpin .85s linear}',
+      '@keyframes lumenSpin{to{transform:rotate(360deg)}}',
+      '.btn svg{width:22px;height:22px;fill:#fff;display:block}',
+      '.mini svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.1;',
+      'stroke-linecap:round;stroke-linejoin:round;display:block}',
       '.hidden{display:none}',
       '</style>',
+      '<div class="bar">',
+      '<button class="mini" title="重新提取当前页面">',
+      '<svg viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.4-5.9"/><path d="M20.5 4.5v5.2h-5.2"/></svg>',
+      '</button>',
       '<button class="btn" title="Lumen Reader：播放 / 暂停">',
       '<svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19.2 12z"/></svg>',
       '<svg class="i-pause hidden" viewBox="0 0 24 24"><rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/></svg>',
-      '</button>'
+      '</button>',
+      '</div>'
     ].join('');
 
     (document.body || document.documentElement).appendChild(floatHost);
+    const bar = sr.querySelector('.bar');
+    const mini = sr.querySelector('.mini');
     floatBtn = sr.querySelector('.btn');
 
+    mini.addEventListener('click', () => {
+      mini.classList.add('spin');
+      setTimeout(() => mini.classList.remove('spin'), 900);
+      try {
+        chrome.runtime.sendMessage({ target: 'bg', type: 'PREPARE' }).catch(() => {});
+      } catch (e) { /* ignore */ }
+    });
+
     floatBtn.addEventListener('click', () => {
-      if (floatMoved) { floatMoved = false; return; }
       try {
         chrome.runtime.sendMessage({ target: 'bg', type: 'TOGGLE' }).catch(() => {});
       } catch (e) { /* ignore */ }
     });
 
+    // 拖动整组按钮：移动超过阈值才算拖动，并抑制随之而来的 click
     let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
 
-    floatBtn.addEventListener('pointerdown', (e) => {
+    bar.addEventListener('pointerdown', (e) => {
       dragging = true;
       floatMoved = false;
       sx = e.clientX; sy = e.clientY;
       const r = floatHost.getBoundingClientRect();
       ox = r.left; oy = r.top;
-      try { floatBtn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      try { bar.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
 
-    floatBtn.addEventListener('pointermove', (e) => {
+    bar.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       const dx = e.clientX - sx;
       const dy = e.clientY - sy;
-      if (!floatMoved && Math.abs(dx) + Math.abs(dy) < 5) return;
+      if (!floatMoved && Math.abs(dx) + Math.abs(dy) < 6) return;
       floatMoved = true;
-      const x = Math.min(Math.max(4, ox + dx), window.innerWidth - 58);
+      const x = Math.min(Math.max(4, ox + dx), window.innerWidth - 108);
       const y = Math.min(Math.max(4, oy + dy), window.innerHeight - 58);
       floatHost.style.right = 'auto';
       floatHost.style.bottom = 'auto';
@@ -436,8 +460,16 @@
       floatHost.style.top = y + 'px';
     });
 
-    floatBtn.addEventListener('pointerup', () => { dragging = false; });
-    floatBtn.addEventListener('pointercancel', () => { dragging = false; });
+    bar.addEventListener('pointerup', () => { dragging = false; });
+    bar.addEventListener('pointercancel', () => { dragging = false; });
+
+    bar.addEventListener('click', (e) => {
+      if (floatMoved) {
+        floatMoved = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
   }
 
   /* ---------- 状态拉取 ---------- */

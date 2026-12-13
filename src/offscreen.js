@@ -30,9 +30,15 @@ function startHeartbeat() {
   stopHeartbeat();
   heartbeatTimer = setInterval(() => {
     try {
-      chrome.runtime.sendMessage({ target: 'bg-event', type: 'HEARTBEAT' }).catch(() => {});
+      chrome.runtime.sendMessage({
+        target: 'bg-event',
+        type: 'HEARTBEAT',
+        playing: ctx.playing,
+        paused: ctx.paused,
+        hasAudio: !!(ctx.audio && !ctx.audio.ended)
+      }).catch(() => {});
     } catch (e) { /* ignore */ }
-  }, 20000);
+  }, 8000);
 }
 
 function stopHeartbeat() {
@@ -343,7 +349,8 @@ async function playFrom(i, token) {
       return;
     }
     ctx.playing = false;
-    post('ERROR', { message });
+    const stillPlaying = !!(ctx.audio && !ctx.audio.ended && !ctx.audio.paused);
+    post('ERROR', { message, stillPlaying });
     return;
   }
   if (token !== ctx.token) return;
@@ -365,7 +372,7 @@ async function playFrom(i, token) {
   audio.onerror = () => {
     if (token !== ctx.token) return;
     ctx.playing = false;
-    post('ERROR', { message: '音频解码/播放失败' });
+    post('ERROR', { message: '音频解码/播放失败', stillPlaying: false });
   };
 
   audio.play().catch(() => {
