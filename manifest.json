@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lumen Reader · 网页朗读",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Edge 神经音色免 Key 直接朗读，也支持 Azure 自有密钥；语速/音调可调、正文智能提取、侧边栏一键控制、音色收藏与语言性别筛选。",
   "minimum_chrome_version": "116",
   "permissions": [

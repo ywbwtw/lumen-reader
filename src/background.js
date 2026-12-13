@@ -587,9 +587,19 @@ try { chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(
 
     case 'PICK_REGION': {
       try {
-        const tab = await getActiveTab();
+        // 从页面悬浮键触发时优先用消息来源的标签页，侧栏触发则取当前活动页
+        const fromTab = sender && sender.tab ? sender.tab.id : null;
+        const tab = fromTab ? { id: fromTab } : await getActiveTab();
         if (!tab || !tab.id) throw new Error('找不到活动标签页');
-        await chrome.tabs.sendMessage(tab.id, { target: 'content', type: 'PICK_MODE' });
+
+        const payload = { target: 'content', type: 'PICK_MODE' };
+        try {
+          await chrome.tabs.sendMessage(tab.id, payload);
+        } catch (e1) {
+          // 页面刚加载时内容脚本可能还没就绪，补注入一次
+          await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['src/content.js'] });
+          await chrome.tabs.sendMessage(tab.id, payload);
+        }
         return { ok: true };
       } catch (e) {
         return { ok: false, error: '无法在该页面进入选取模式：' + String(e && e.message || e) };

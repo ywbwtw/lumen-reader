@@ -407,6 +407,7 @@
   /* ---------- 手动指定正文区域 ---------- */
 
   let picking = false;
+  let pickCleanup = null;
 
   function cssPath(el) {
     if (!el || el.nodeType !== 1) return '';
@@ -436,21 +437,35 @@
   }
 
   function enterPickMode() {
-    if (picking || !document.body) return;
+    if (!document.body) return;
+
+    // 上一次没选完就再点，先清掉旧状态
+    if (pickCleanup) {
+      try { pickCleanup(); } catch (e) { /* ignore */ }
+      pickCleanup = null;
+    }
     picking = true;
 
     const tip = document.createElement('div');
+    tip.id = '__lumen_pick_tip__';
     tip.textContent = '点击正文区域 · Esc 取消';
     tip.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483647;' +
       'background:rgba(17,20,28,.92);color:#fff;font:13px/1.6 system-ui,sans-serif;padding:8px 18px;' +
       'border-radius:999px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.28)';
 
     const box = document.createElement('div');
+    box.id = '__lumen_pick_box__';
     box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483646;border:2px solid #3b63f5;' +
       'background:rgba(59,99,245,.14);border-radius:4px;display:none';
 
     document.body.appendChild(tip);
     document.body.appendChild(box);
+
+    // 60 秒没动手就自动退出，避免一直占着页面点击
+    const autoTimer = setTimeout(() => {
+      cleanup();
+      toast('已自动退出选取模式');
+    }, 60000);
 
     let target = null;
 
@@ -489,6 +504,8 @@
 
     function cleanup() {
       picking = false;
+      pickCleanup = null;
+      clearTimeout(autoTimer);
       document.removeEventListener('mousemove', onMove, true);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('keydown', onKey, true);
@@ -496,9 +513,26 @@
       box.remove();
     }
 
+    pickCleanup = cleanup;
+
     document.addEventListener('mousemove', onMove, true);
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey, true);
+
+    toast('点击正文区域即可指定 · Esc 取消');
+  }
+
+  function toast(text, ms) {
+    try {
+      const t = document.createElement('div');
+      t.textContent = text;
+      t.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:2147483647;' +
+        'background:rgba(17,20,28,.92);color:#fff;font:13px/1.6 system-ui,sans-serif;padding:8px 18px;' +
+        'border-radius:999px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.28);max-width:70vw;' +
+        'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), ms || 2400);
+    } catch (e) { /* ignore */ }
   }
 
   /* ---------- 页面悬浮按钮 ---------- */
@@ -581,7 +615,8 @@
     (document.body || document.documentElement).appendChild(floatHost);
 
     const gourd = sr.querySelector('.gourd');
-    const mini = sr.querySelector('.mini');
+    const pickBtn = sr.querySelector('.mini.pick');
+    const refreshBtn = sr.querySelector('.mini.refresh');
     floatBtn = sr.querySelector('.btn');
 
     /* ---- 拖动：用 document 级监听，避免 pointer capture 吞掉按钮的 click ---- */
@@ -624,14 +659,29 @@
       document.addEventListener('pointerup', onUp, true);
     });
 
-    mini.addEventListener('click', () => {
-      if (floatMoved) return;
-      mini.classList.add('spin');
-      setTimeout(() => mini.classList.remove('spin'), 800);
-      try {
-        chrome.runtime.sendMessage({ target: 'bg', type: 'PREPARE' }).catch(() => {});
-      } catch (e) { /* ignore */ }
-    });
+    if (pickBtn) {
+      pickBtn.addEventListener('click', () => {
+        if (floatMoved) return;
+        try {
+          chrome.runtime.sendMessage({ target: 'bg', type: 'PICK_REGION' })
+            .then((r) => { if (!r || !r.ok) toast((r && r.error) || '无法进入选取模式'); })
+            .catch(() => toast('扩展后台无响应，刷新页面后重试'));
+        } catch (e) {
+          toast('扩展后台无响应，刷新页面后重试');
+        }
+      });
+    }
+
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => {
+        if (floatMoved) return;
+        refreshBtn.classList.add('spin');
+        setTimeout(() => refreshBtn.classList.remove('spin'), 800);
+        try {
+          chrome.runtime.sendMessage({ target: 'bg', type: 'PREPARE' }).catch(() => {});
+        } catch (e) { /* ignore */ }
+      });
+    }
 
     floatBtn.addEventListener('click', () => {
       if (floatMoved) return;
