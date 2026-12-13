@@ -358,6 +358,10 @@ async function extractFromActiveTab() {
     throw new Error((res && res.error) || '这一页没提取到可朗读的文字');
   }
 
+  if (res.selectorBroken) {
+    state.error = '本页保存的正文区域已失效（页面结构可能变了），已回退自动识别。可重新框选，或点「恢复自动识别」清掉这条记录。';
+  }
+
   state.tabId = tab.id;
   state.title = res.title || tab.title || '当前页面';
   state.url = url;

@@ -229,12 +229,16 @@
   function extract(forceFull, selector) {
     try {
       let pick = null;
+      let selectorBroken = false;
 
       if (!forceFull && selector) {
         try {
           const el = document.querySelector(selector);
           if (el) pick = { el, mode: 'manual' };
-        } catch (e) { /* 选择器失效就回退自动识别 */ }
+          else selectorBroken = true;
+        } catch (e) {
+          selectorBroken = true;
+        }
       }
       if (!pick) pick = forceFull ? { el: document.body, mode: 'body' } : pickContainer();
 
@@ -272,6 +276,7 @@
         ok: blocks.length > 0,
         title: document.title || location.hostname,
         mode: pick.mode,
+        selectorBroken,
         chars,
         total: blocks.length,
         preview: blocks.slice(0, 2).map(b => b.text).join('  ').slice(0, 100),
@@ -525,25 +530,37 @@
       ':host{all:initial}',
       '.gourd{display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;',
       'font-family:system-ui,sans-serif}',
-      '.mini{width:38px;height:38px;border-radius:50%;border:none;cursor:pointer;background:#fff;',
-      'color:#3b63f5;display:grid;place-items:center;box-shadow:0 3px 10px rgba(16,24,40,.24);',
-      'margin-bottom:-9px;position:relative;z-index:2;transition:transform .15s;padding:0}',
-      '.mini:hover{transform:scale(1.07)}',
+      '.mini{width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;background:#eef2ff;',
+      'color:#3b63f5;display:grid;place-items:center;box-shadow:0 3px 10px rgba(16,24,40,.22);',
+      'margin-bottom:-7px;position:relative;z-index:3;transition:transform .15s,background .15s;padding:0}',
+      '.mini:hover{transform:scale(1.08);background:#fff}',
       '.mini:active{transform:scale(.9)}',
+      '.mini.refresh{width:40px;height:40px;background:#fff;z-index:2;margin-bottom:-9px}',
       '.btn{width:52px;height:52px;border-radius:50%;border:none;cursor:pointer;',
       'background:linear-gradient(140deg,#4b76ff,#8f5cf6);color:#fff;display:grid;place-items:center;',
       'box-shadow:0 8px 22px rgba(58,90,220,.38);position:relative;z-index:1;',
       'transition:transform .15s;padding:0}',
       '.btn:hover{transform:scale(1.05)}',
       '.btn:active{transform:scale(.92)}',
-      '.mini svg{width:18px;height:18px;display:block}',
+      '.mini svg{width:16px;height:16px;display:block}',
+      '.mini.refresh svg{width:18px;height:18px}',
       '.btn svg{width:22px;height:22px;fill:#fff;display:block}',
       '.hidden{display:none !important}',
       '.spin svg{animation:lumenSpin .8s linear}',
       '@keyframes lumenSpin{to{transform:rotate(360deg)}}',
       '</style>',
       '<div class="gourd">',
-      '<button class="mini" title="重新提取当前页面">',
+      '<button class="mini pick" title="手动指定正文区域">',
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" ',
+      'stroke-linecap="round" stroke-linejoin="round">',
+      '<path d="M4 8.5V6.5A2.5 2.5 0 0 1 6.5 4h2"/>',
+      '<path d="M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2"/>',
+      '<path d="M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2"/>',
+      '<path d="M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2"/>',
+      '<circle cx="12" cy="12" r="2.2"/>',
+      '</svg>',
+      '</button>',
+      '<button class="mini refresh" title="重新提取当前页面">',
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" ',
       'stroke-linecap="round" stroke-linejoin="round">',
       '<path d="M4.6 12a7.4 7.4 0 0 1 12.6-5.3l2.4 2.4"/>',
@@ -578,7 +595,7 @@
       if (!floatMoved && Math.abs(dx) + Math.abs(dy) < 6) return;
       floatMoved = true;
       const w = 56;
-      const h = 92;
+      const h = 118;
       const x = Math.min(Math.max(4, ox + dx), window.innerWidth - w);
       const y = Math.min(Math.max(4, oy + dy), window.innerHeight - h);
       floatHost.style.right = 'auto';

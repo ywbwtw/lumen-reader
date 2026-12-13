@@ -727,6 +727,19 @@ function bind() {
     }
   });
 
+  // 切标签页 / 页面刷新后，侧栏显示的“本页指定”要跟着变
+  try {
+    chrome.tabs.onActivated.addListener(async () => {
+      curHost = (await currentHost()) || '';
+      renderSel();
+    });
+    chrome.tabs.onUpdated.addListener(async (tabId, info) => {
+      if (!info || info.status !== 'complete') return;
+      curHost = (await currentHost()) || '';
+      renderSel();
+    });
+  } catch (e) { /* ignore */ }
+
   // 状态广播
   chrome.runtime.onMessage.addListener((msg) => {
     if (!msg || msg.target !== 'ui') return;
