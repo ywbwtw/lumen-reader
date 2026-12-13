@@ -198,11 +198,6 @@ async function pushPlayerTo(tabId) {
   } catch (e) { /* tab 已关闭 */ }
 }
 
-function pushPlayer() {
-  if (!state.tabId) return;
-  pushPlayerTo(state.tabId);
-}
-
 // 设置变化（悬浮开关、白名单、站点模式）时广播到所有标签页
 async function pushPlayerToAll() {
   try {
@@ -214,9 +209,19 @@ async function pushPlayerToAll() {
   } catch (e) { /* ignore */ }
 }
 
+let lastFloatPush = 0;
+
+// 悬浮键与侧边栏状态必须双向一致：任何播放状态变化都广播到所有标签页
+function pushPlayerThrottled() {
+  const now = Date.now();
+  if (now - lastFloatPush < 150) return;
+  lastFloatPush = now;
+  pushPlayerToAll();
+}
+
 function broadcast() {
   chrome.runtime.sendMessage({ target: 'ui', type: 'STATE', state: snapshot() }).catch(() => {});
-  pushPlayer();
+  pushPlayerThrottled();
   persist();
 }
 
