@@ -62,6 +62,7 @@ let searchTerm = '';
 let dragging = false;
 let lastState = null;
 let previewingVoice = null;
+let curHost = '';
 
 /* ---------------- 通信 ---------------- */
 
@@ -198,6 +199,8 @@ function apply(state) {
     else eta = `共约 ${fmtDur(state.chars / cps)}`;
   }
   $('#eta').textContent = eta;
+
+  renderSel();
 
   const alertEl = $('#alert');
   if (state.error) {
@@ -429,6 +432,15 @@ async function currentHost() {
   } catch (e) {
     return '';
   }
+}
+
+function renderSel() {
+  if (!S) return;
+  const sel = (S.siteSelectors || {})[curHost] || '';
+  const hint = $('#selHint');
+  if (hint) hint.textContent = sel ? '本页已指定：' + sel : '未指定，使用自动识别';
+  const btn = $('#btnClearSel');
+  if (btn) btn.classList.toggle('hidden', !sel);
 }
 
 function renderSiteMode() {
@@ -671,6 +683,26 @@ function bind() {
     await prepare();
   });
 
+  $('#btnPick').addEventListener('click', async () => {
+    closeSheet();
+    const r = await bg('PICK_REGION');
+    if (!r.ok) {
+      const a = $('#alert');
+      a.textContent = r.error || '无法进入选取模式';
+      a.classList.remove('hidden');
+    }
+  });
+
+  $('#btnClearSel').addEventListener('click', async () => {
+    closeSheet();
+    const r = await bg('CLEAR_SELECTOR');
+    if (!r.ok && r.error) {
+      const a = $('#alert');
+      a.textContent = r.error;
+      a.classList.remove('hidden');
+    }
+  });
+
   $('#btnSelfTest').addEventListener('click', async () => {
     const el = $('#engineHint');
     el.textContent = '正在自检：确认音频引擎与当前音色是否可用…';
@@ -721,6 +753,7 @@ async function prepare() {
 /* ---------------- 启动 ---------------- */
 
 (async function init() {
+  curHost = (await currentHost()) || '';
   const r = await bg('GET_STATE');
   apply(r.state);
   bind();

@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   showFloat: true,
   siteMode: 'all',          // 'all' | 'whitelist'
   whitelist: [],            // 白名单域名（含子域）
+  siteSelectors: {},        // { hostname: 'css selector' } 手动指定正文区域
   setupDone: false
 };
 
@@ -339,12 +340,15 @@ async function extractFromActiveTab() {
 
   let res = null;
   const force = settings.forceFull ? 'full' : '';
+  const host = hostOf(url);
+  const selector = (settings.siteSelectors || {})[host] || '';
+  const payload = { target: 'content', type: 'EXTRACT', force, selector };
   try {
-    res = await chrome.tabs.sendMessage(tab.id, { target: 'content', type: 'EXTRACT', force });
+    res = await chrome.tabs.sendMessage(tab.id, payload);
   } catch (e) {
     try {
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['src/content.js'] });
-      res = await chrome.tabs.sendMessage(tab.id, { target: 'content', type: 'EXTRACT', force });
+      res = await chrome.tabs.sendMessage(tab.id, payload);
     } catch (e2) {
       throw new Error('无法注入到该页面（可能是受保护页面或商店页）');
     }
@@ -575,6 +579,47 @@ try { chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(
       }
       try { await chrome.storage.session.remove(SESSION_KEY); } catch (e) { /* ignore */ }
       return { ok: true };
+    }
+
+    case 'PICK_REGION': {
+      try {
+        const tab = await getActiveTab();
+        if (!tab || !tab.id) throw new Error('找不到活动标签页');
+        await chrome.tabs.sendMessage(tab.id, { target: 'content', type: 'PICK_MODE' });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: '无法在该页面进入选取模式：' + String(e && e.message || e) };
+      }
+    }
+
+    case 'SET_SELECTOR': {
+      if (msg.cancelled) return { ok: true };
+      try {
+        const host = hostOf(msg.url || state.url);
+        if (!host) throw new Error('拿不到当前域名');
+        const map = Object.assign({}, settings.siteSelectors || {});
+        map[host] = msg.selector;
+        settings = mergeSettings({ siteSelectors: map });
+        await saveSettings();
+        broadcast();
+        return await cmdPrepare();
+      } catch (e) {
+        return { ok: false, error: String(e && e.message || e) };
+      }
+    }
+
+    case 'CLEAR_SELECTOR': {
+      try {
+        const host = hostOf(msg.url || state.url);
+        const map = Object.assign({}, settings.siteSelectors || {});
+        delete map[host];
+        settings = mergeSettings({ siteSelectors: map });
+        await saveSettings();
+        broadcast();
+        return await cmdPrepare();
+      } catch (e) {
+        return { ok: false, error: String(e && e.message || e) };
+      }
     }
 
     case 'SELFTEST': {

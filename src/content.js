@@ -23,8 +23,13 @@
     '#txtContent', '#acontent', '.article-content', '.article-body', '.post-content',
     '.entry-content', '.read-content', '.reading-content', '.chapter-content', '.novel-content',
     '.txtnav', '.box_con', '.booktxt', '.showtxt', '.content', '.article', '.text-content',
-    '.detail-content', '.rich_media_content', '.markdown-body'
+    '.detail-content', '.rich_media_content', '.markdown-body',
+    '.chapter_content_box', '#chapter_content_box', '.chapter_box', '.chapter-content-box',
+    '.read_chapterContent', '.novel-content-box', '.article_content'
   ];
+
+  // 段内噪声（段落评论数、点赞数之类），朗读时排除
+  const NOISE_SEL = '.z, [class*="count_"], .comment-count, .like-count, .vote-count, .read-count, [data-count]';
 
   const LEAF_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, dd, figcaption';
 
@@ -66,32 +71,57 @@
 
   function pickContainer() {
     const bodyLen = clean(document.body.innerText).length;
-    let best = null;
-    const seen = new Set();
 
+    // 已知选择器命中的元素，加权
+    const priority = new Set();
     for (const sel of CANDIDATES) {
       let list;
       try { list = document.querySelectorAll(sel); } catch (e) { continue; }
       for (const el of list) {
-        if (seen.has(el)) continue;
-        seen.add(el);
         if (el === document.body) continue;
-        if (!isVisible(el)) continue;
-        if (el.closest(SKIP_SEL)) continue;
-
-        const len = clean(el.innerText).length;
-        if (len < 240) continue;
-
-        const ld = linkDensity(el, len);
-        if (ld > 0.5) continue;
-
-        let score = len * (1 - ld);
-        if (el.querySelectorAll('p').length >= 4) score *= 1.2;
-        if (!best || score > best.score) best = { el, score, len };
+        priority.add(el);
       }
     }
 
-    if (best && (!bodyLen || best.len / bodyLen >= 0.1)) {
+    // 粗筛：文本够长、子元素不过多（用 textContent 估长度，避免反复触发 layout）
+    const pool = [];
+    const all = document.body.querySelectorAll('div, section, article, main, td');
+    for (const el of all) {
+      if (el.closest(SKIP_SEL)) continue;
+      const len = (el.textContent || '').length;
+      if (!priority.has(el)) {
+        if (len < 300) continue;
+        if (el.children.length > 160) continue;
+      }
+      pool.push({ el, len });
+    }
+
+    pool.sort((a, b) => b.len - a.len);
+    const shortlist = pool.slice(0, 60);
+
+    let best = null;
+    for (const item of shortlist) {
+      const el = item.el;
+      if (!isVisible(el)) continue;
+      const text = clean(el.innerText);
+      const len = text.length;
+      if (len < 240) continue;
+
+      const ld = linkDensity(el, len);
+      if (ld > 0.45) continue;
+
+      let score = len * (1 - ld);
+      if (el.querySelectorAll('p').length >= 3) score *= 1.28;
+
+      const cls = ((typeof el.className === 'string' ? el.className : '') + ' ' + (el.id || '')).toLowerCase();
+      if (/content|chapter|article|novel|read|text|story|book|main/.test(cls)) score *= 1.3;
+      if (priority.has(el)) score *= 1.15;
+      if (el.querySelectorAll('a, button').length > 25) score *= 0.75;
+
+      if (!best || score > best.score) best = { el, score, len };
+    }
+
+    if (best && (!bodyLen || best.len / bodyLen >= 0.08)) {
       return { el: best.el, mode: 'container' };
     }
     return { el: document.body, mode: 'body' };
@@ -110,6 +140,7 @@
           return NodeFilter.FILTER_REJECT;
         }
         if (p.closest(SKIP_SEL)) return NodeFilter.FILTER_REJECT;
+        if (p.closest(NOISE_SEL)) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       }
     });
@@ -195,9 +226,18 @@
 
   /* ---------- 提取 ---------- */
 
-  function extract(forceFull) {
+  function extract(forceFull, selector) {
     try {
-      const pick = forceFull ? { el: document.body, mode: 'body' } : pickContainer();
+      let pick = null;
+
+      if (!forceFull && selector) {
+        try {
+          const el = document.querySelector(selector);
+          if (el) pick = { el, mode: 'manual' };
+        } catch (e) { /* 选择器失效就回退自动识别 */ }
+      }
+      if (!pick) pick = forceFull ? { el: document.body, mode: 'body' } : pickContainer();
+
       const container = pick.el;
 
       const items = [];
@@ -359,6 +399,103 @@
     if (activeRange) paint(activeRange);
   }, { passive: true });
 
+  /* ---------- 手动指定正文区域 ---------- */
+
+  let picking = false;
+
+  function cssPath(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.id) {
+      const idSel = '#' + CSS.escape(el.id);
+      try { if (document.querySelectorAll(idSel).length === 1) return idSel; } catch (e) { /* ignore */ }
+    }
+    const parts = [];
+    let cur = el;
+    let depth = 0;
+    while (cur && cur.nodeType === 1 && cur !== document.documentElement && depth < 6) {
+      let part = cur.tagName.toLowerCase();
+      const cls = (typeof cur.className === 'string' ? cur.className : '')
+        .trim().split(/\s+/)
+        .filter((c) => c && c !== 'z' && !/^count_\d+$/.test(c))
+        .slice(0, 2);
+      if (cls.length) part += '.' + cls.map((c) => CSS.escape(c)).join('.');
+      parts.unshift(part);
+      const sel = parts.join(' > ');
+      try {
+        if (document.querySelectorAll(sel).length === 1) return sel;
+      } catch (e) { /* ignore */ }
+      cur = cur.parentElement;
+      depth++;
+    }
+    return parts.join(' > ');
+  }
+
+  function enterPickMode() {
+    if (picking || !document.body) return;
+    picking = true;
+
+    const tip = document.createElement('div');
+    tip.textContent = '点击正文区域 · Esc 取消';
+    tip.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483647;' +
+      'background:rgba(17,20,28,.92);color:#fff;font:13px/1.6 system-ui,sans-serif;padding:8px 18px;' +
+      'border-radius:999px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.28)';
+
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483646;border:2px solid #3b63f5;' +
+      'background:rgba(59,99,245,.14);border-radius:4px;display:none';
+
+    document.body.appendChild(tip);
+    document.body.appendChild(box);
+
+    let target = null;
+
+    function onMove(e) {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      if (!el || el === tip || el === box) return;
+      if (el.closest('#__lumen_float__') || el.closest('#__lumen_highlight__')) return;
+      target = el;
+      const r = el.getBoundingClientRect();
+      box.style.display = 'block';
+      box.style.left = r.left + 'px';
+      box.style.top = r.top + 'px';
+      box.style.width = r.width + 'px';
+      box.style.height = r.height + 'px';
+    }
+
+    function onClick(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!target) return;
+      const selector = cssPath(target);
+      cleanup();
+      try {
+        chrome.runtime.sendMessage({ target: 'bg', type: 'SET_SELECTOR', selector, url: location.href }).catch(() => {});
+      } catch (err) { /* ignore */ }
+    }
+
+    function onKey(e) {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      cleanup();
+      try {
+        chrome.runtime.sendMessage({ target: 'bg', type: 'SET_SELECTOR', cancelled: true }).catch(() => {});
+      } catch (err) { /* ignore */ }
+    }
+
+    function cleanup() {
+      picking = false;
+      document.removeEventListener('mousemove', onMove, true);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('keydown', onKey, true);
+      tip.remove();
+      box.remove();
+    }
+
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('keydown', onKey, true);
+  }
+
   /* ---------- 页面悬浮按钮 ---------- */
 
   function setFloatState(playing) {
@@ -506,7 +643,11 @@
 
     switch (msg.type) {
       case 'EXTRACT':
-        sendResponse(extract(msg.force === 'full'));
+        sendResponse(extract(msg.force === 'full', msg.selector || ''));
+        break;
+      case 'PICK_MODE':
+        enterPickMode();
+        sendResponse({ ok: true });
         break;
       case 'HIGHLIGHT':
         highlight(msg.index);
