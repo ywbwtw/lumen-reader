@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Reader 隐私政策 · Privacy Policy</title>
+<style>
+  :root{
+    --bg:#ffffff; --fg:#1a1d24; --fg2:#4a5160; --fg3:#8b93a3;
+    --line:#e8e8ee; --card:#f7f8fa; --accent:#4f73ff; --warn-bg:#fff8e6; --warn-line:#f0d38a;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14161a; --fg:#e9ecf2; --fg2:#b3bac7; --fg3:#7d8593;
+      --line:#262a31; --card:#1c1f25; --accent:#7c95ff; --warn-bg:#2a2418; --warn-line:#5d4a1f;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font:16px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:780px; margin:0 auto; padding:56px 24px 96px}
+  .brand{display:flex; align-items:center; gap:12px; margin-bottom:34px}
+  .mark{
+    width:40px; height:40px; border-radius:12px; flex:none;
+    background:linear-gradient(135deg,#4f76ff,#8e5cf6);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mark svg{width:24px;height:24px}
+  .brand b{font-size:17px; letter-spacing:.01em}
+  .brand span{display:block; font-size:12.5px; color:var(--fg3); font-weight:400}
+  h1{font-size:30px; line-height:1.35; margin:0 0 10px; letter-spacing:-.01em}
+  .meta{color:var(--fg3); font-size:13.5px; margin:0 0 8px}
+  .lede{
+    margin:26px 0 40px; padding:16px 20px; border-radius:10px;
+    background:var(--card); border:1px solid var(--line); color:var(--fg2); font-size:15px;
+  }
+  h2{font-size:19px; margin:44px 0 12px; letter-spacing:.01em}
+  h3{font-size:15.5px; margin:26px 0 8px; color:var(--fg)}
+  p,li{color:var(--fg2)}
+  p{margin:0 0 16px}
+  ul{margin:0 0 16px; padding-left:22px}
+  li{margin:0 0 8px}
+  strong{color:var(--fg)}
+  code{
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:.9em;
+    background:var(--card); border:1px solid var(--line); border-radius:5px; padding:1px 5px; color:var(--fg);
+    word-break:break-all;
+  }
+  table{width:100%; border-collapse:collapse; margin:18px 0 22px; font-size:14.5px}
+  th,td{text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; color:var(--fg2)}
+  th{color:var(--fg); font-weight:600; font-size:13.5px; background:var(--card)}
+  tr:last-child td{border-bottom:none}
+  a{color:var(--accent)}
+  .todo{
+    margin:34px 0; padding:14px 18px; border-radius:10px;
+    background:var(--warn-bg); border:1px solid var(--warn-line); font-size:14px; color:var(--fg);
+  }
+  hr{border:none; border-top:1px solid var(--line); margin:52px 0 24px}
+  .foot{color:var(--fg3); font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div class="mark">
+      <svg viewBox="0 0 28 28" aria-hidden="true">
+        <path d="M8.8 11.2v5.6M14 6.4v15.2M19.2 9.6v8.8" stroke="#fff" stroke-width="2.9" stroke-linecap="round" fill="none"/>
+      </svg>
+    </div>
+    <div><b>Lumen Reader · 网页朗读</b><span>Privacy Policy / 隐私政策</span></div>
+  </div>
+
+  <h1>Lumen Reader 隐私政策</h1>
+  <p class="meta">最后更新：2026 年 12 月 14 日　·　适用范围：Microsoft Edge 扩展「Lumen Reader · 网页朗读」v1.2.2 及后续版本</p>
+
+  <div class="lede">
+    一句话概括：本扩展不运营服务器、无账号、无统计；只在<strong>你主动点播放</strong>时，把当前网页的正文句子发送到微软的语音合成服务换取音频，音频在本地播放，文本不经过本扩展作者，也不会被我们保存。
+  </div>
+
+  <h2>一、我们不收集什么</h2>
+  <ul>
+    <li>不收集你的浏览历史，不记录你访问了哪些网站。</li>
+    <li>不在服务器端保存你朗读过的网页内容——我们没有这样的服务器。</li>
+    <li>不含任何统计、埋点、广告或用户画像 SDK。</li>
+    <li>不出售、不转让、不与任何第三方共享用户数据。</li>
+  </ul>
+
+  <h2>二、本扩展处理的数据</h2>
+
+  <h3>1. 网页正文（仅在你主动朗读时）</h3>
+  <p>当你点击播放、按下快捷键（Alt+P）或朗读选中文字（Alt+O）时，扩展会从当前标签页提取正文，并按句子切分。</p>
+  <ul>
+    <li><strong>Edge 在线音色（免 Key）</strong>：被朗读的那一句文本，通过加密的 WebSocket 连接发送到微软的在线朗读服务 <code>speech.platform.bing.com</code>，由微软返回 MP3 音频。音频在本地播放，不做长期保存。</li>
+    <li><strong>Azure 语音（自有 Key）</strong>：文本发送到你本人在 Azure 门户创建的语音服务资源端点，消耗你自己的配额。</li>
+  </ul>
+  <p>两种方式下，文本都<strong>不会</strong>发送给本扩展作者或任何其他第三方。<strong>网页的网址（URL）与页面标题不会被发送</strong>——发送内容仅为待朗读的句子文本。</p>
+  <p>如你不希望网页文本离开本机，请不要使用朗读功能。本扩展不内置离线语音引擎。</p>
+
+  <h3>2. 你的本地设置</h3>
+  <p>语速、音调、引擎选择、音色收藏、语言与性别筛选、站点范围与白名单、手动指定的正文选择器，通过浏览器提供的 <code>chrome.storage</code> 保存在<strong>你本机的浏览器配置目录</strong>中，不会上传。</p>
+
+  <h3>3. Azure 密钥（可选）</h3>
+  <p>如果你选择使用 Azure 通道，填写的订阅密钥与区域同样只保存在本机浏览器存储中，仅用于直接调用你自己的 Azure 语音端点。密钥不会发送给本扩展作者。</p>
+
+  <h2>三、权限用途说明</h2>
+  <table>
+    <thead><tr><th style="width:44%">权限</th><th>用途</th></tr></thead>
+    <tbody>
+      <tr><td><code>host_permissions: &lt;all_urls&gt;</code></td><td>读取网页正文用于朗读。仅在你主动触发朗读或指定正文时执行，不做后台扫描与记录。</td></tr>
+      <tr><td><code>wss://speech.platform.bing.com</code></td><td>与语音合成服务建立 WebSocket 连接，接收音频数据。</td></tr>
+      <tr><td><code>storage</code></td><td>保存上述本地设置。</td></tr>
+      <tr><td><code>tabs</code></td><td>读取当前标签页的标题与网址，用于在侧边栏显示页面标题、匹配站点白名单。不记录浏览历史。</td></tr>
+      <tr><td><code>scripting</code> / <code>activeTab</code></td><td>在你点击「手动指定正文区域」时，注入一次选取脚本，取得你点选的那个容器的选择器。</td></tr>
+      <tr><td><code>sidePanel</code></td><td>提供侧边栏主界面，是本扩展唯一的 UI 入口。</td></tr>
+      <tr><td><code>offscreen</code></td><td>Manifest V3 的 Service Worker 无 DOM，无法创建 AudioContext；音频解码与播放放在离屏文档中完成。</td></tr>
+      <tr><td><code>declarativeNetRequestWithHostAccess</code></td><td>为发往微软朗读接口的 WebSocket 握手设置 <code>User-Agent</code>。该服务端仅接受带 <code>Edg/</code> 标识的 UA，否则拒绝连接。规则仅作用于 <code>speech.platform.bing.com</code>，不改动任何其他请求。</td></tr>
+    </tbody>
+  </table>
+
+  <h2>四、数据保留</h2>
+  <p>本扩展不运营服务器，不存在服务端数据保留。本机设置会一直保留，直到你卸载扩展或在设置中清除；卸载扩展会同时删除这些本地数据。音频缓存在浏览器本地临时存储中，用于避免同一段文字重复合成，随页面会话结束而失效。</p>
+
+  <h2>五、儿童隐私</h2>
+  <p>本扩展不面向 13 岁以下儿童，也不会故意收集儿童的任何信息。</p>
+
+  <h2>六、第三方服务</h2>
+  <p>使用 Edge 在线音色时，文本处理受微软相关服务条款约束；使用 Azure 通道时，受你与微软之间的 Azure 服务协议约束。本扩展不参与上述服务内部的数据处理过程。</p>
+
+  <h2>七、政策变更</h2>
+  <p>如本政策有实质变更，将更新本页顶部的日期，并在扩展的版本说明中注明。</p>
+
+  <h2>八、联系方式</h2>
+  <!-- ⚠️ 把下面这个邮箱换成你真实的联系邮箱后再提交 -->
+  
+  <p>如对本政策有疑问，请联系：<a href="mailto:your-email@example.com">1622500369@qq.com</a></p>
+
+  <hr>
+  <p class="foot">Lumen Reader 为开源软件，源代码可在扩展包内审阅。</p>
+
+</div>
+</body>
+</html>
